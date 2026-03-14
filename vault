@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_source="${BASH_SOURCE[0]}"
+while [[ -h "${script_source}" ]]; do
+    script_dir="$(cd -P "$(dirname "${script_source}")" && pwd)"
+    script_source="$(readlink "${script_source}")"
+    if [[ "${script_source}" != /* ]]; then
+        script_source="${script_dir}/${script_source}"
+    fi
+done
+script_dir="$(cd -P "$(dirname "${script_source}")" && pwd)"
+image_name="${VAULT_IMAGE:-vault}"
+data_dir="${VAULT_DATA_DIR:-${script_dir}/data}"
+
+print_wrapper_help() {
+    cat <<EOF
+Usage:
+  ./vault [vault args...]
+  ./vault build-image
+
+Environment:
+  VAULT_IMAGE       Docker image name to use (default: vault)
+  VAULT_DATA_DIR    Host directory to mount at /data (default: ${script_dir}/data)
+
+Examples:
+  ./vault init
+  ./vault add github -u alice
+  ./vault list
+  ./vault clear --yes
+EOF
+}
+
+ensure_docker() {
+    if ! command -v docker >/dev/null 2>&1; then
+        echo "Error: docker is not installed." >&2
+        exit 1
+    fi
+
+    if ! docker info >/dev/null 2>&1; then
+        echo "Error: docker daemon is not running. Start Docker or Colima first." >&2
+        exit 1
+    fi
+}
+
+build_image() {
+    docker build -t "${image_name}" "${script_dir}"
+}
+
+ensure_image() {
+    if ! docker image inspect "${image_name}" >/dev/null 2>&1; then
+        echo "Docker image '${image_name}' not found. Building it now..." >&2
+        build_image
+    fi
+}
+
+main() {
+    case "${1:-}" in
+        build-image)
+            ensure_docker
+            build_image
+            ;;
+        --wrapper-help)
+            print_wrapper_help
+            ;;
+        *)
+            ensure_docker
+            ensure_image
+            mkdir -p "${data_dir}"
+
+            run_args=(--rm)
+            if [[ -t 0 && -t 1 ]]; then
+                run_args+=(-it)
+            fi
+
+            run_args+=(
+                -u "$(id -u):$(id -g)"
+                -v "${data_dir}:/data"
+            )
+
+            for variable_name in VAULT_MASTER_PASSWORD VAULT_ENTRY_PASSWORD; do
+                if [[ -n "${!variable_name:-}" ]]; then
+                    run_args+=(-e "${variable_name}=${!variable_name}")
+                fi
+            done
+
+            exec docker run "${run_args[@]}" "${image_name}" "$@"
+            ;;
+    esac
+}
+
+main "$@"

@@ -1,0 +1,77 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build vault",
+      "type": "shell",
+      "command": "cmake -S . -B build && cmake --build build",
+      "options": {
+        "shell": {
+          "executable": "/bin/zsh",
+          "args": [
+            "-lc"
+          ]
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "Build vault Docker image",
+      "type": "shell",
+      "command": "docker build -t \"${input:vaultImageName}\" \"${workspaceFolder}\"",
+      "options": {
+        "shell": {
+          "executable": "/bin/zsh",
+          "args": [
+            "-lc"
+          ]
+        }
+      },
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Install vault symlink",
+      "type": "shell",
+      "command": "chmod +x \"${workspaceFolder}/vault\" && mkdir -p \"$HOME/.local/bin\" && ln -sf \"${workspaceFolder}/vault\" \"$HOME/.local/bin/vault\"",
+      "options": {
+        "shell": {
+          "executable": "/bin/zsh",
+          "args": [
+            "-lc"
+          ]
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "vaultImageName",
+      "type": "promptString",
+      "description": "Docker image name",
+      "default": "vault"
+    }
+  ]
+}
