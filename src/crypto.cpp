@@ -32,13 +32,13 @@ Bytes random_bytes(std::size_t size) {
 
 Bytes derive_key_pbkdf2_sha256(const std::string& password, const Bytes& salt, int iterations, std::size_t key_length) {
     Bytes key(key_length);
-    const unsigned char* saltPtr = salt.empty() ? nullptr : salt.data();
+    const unsigned char* salt_ptr = salt.empty() ? nullptr : salt.data();
 
     require_openssl_success(
         PKCS5_PBKDF2_HMAC(
             password.c_str(),
             static_cast<int>(password.size()),
-            saltPtr,
+            salt_ptr,
             static_cast<int>(salt.size()),
             iterations,
             EVP_sha256(),
@@ -79,13 +79,13 @@ Bytes derive_key_argon2id(
 }
 
 Bytes hmac_sha256(const Bytes& key, std::string_view data) {
-    const unsigned char* keyPtr = key.empty() ? nullptr : key.data();
+    const unsigned char* key_ptr = key.empty() ? nullptr : key.data();
     unsigned int length = EVP_MAX_MD_SIZE;
     Bytes digest(length);
 
     if (HMAC(
             EVP_sha256(),
-            keyPtr,
+            key_ptr,
             static_cast<int>(key.size()),
             reinterpret_cast<const unsigned char*>(data.data()),
             data.size(),
@@ -99,16 +99,16 @@ Bytes hmac_sha256(const Bytes& key, std::string_view data) {
 }
 
 Bytes hmac_sha256(const Bytes& key, const Bytes& data) {
-    const unsigned char* keyPtr = key.empty() ? nullptr : key.data();
-    const unsigned char* dataPtr = data.empty() ? nullptr : data.data();
+    const unsigned char* key_ptr = key.empty() ? nullptr : key.data();
+    const unsigned char* data_ptr = data.empty() ? nullptr : data.data();
     unsigned int length = EVP_MAX_MD_SIZE;
     Bytes digest(length);
 
     if (HMAC(
             EVP_sha256(),
-            keyPtr,
+            key_ptr,
             static_cast<int>(key.size()),
-            dataPtr,
+            data_ptr,
             data.size(),
             digest.data(),
             &length) == nullptr) {
@@ -135,7 +135,7 @@ EncryptedBlob encrypt_aes_256_gcm(const Bytes& key, const Bytes& plaintext, cons
     blob.tag.resize(16);
 
     int length = 0;
-    int ciphertextLength = 0;
+    int ciphertext_length = 0;
 
     try {
         require_openssl_success(EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr), "failed to initialize AES-GCM");
@@ -159,16 +159,16 @@ EncryptedBlob encrypt_aes_256_gcm(const Bytes& key, const Bytes& plaintext, cons
                 plaintext.empty() ? nullptr : plaintext.data(),
                 static_cast<int>(plaintext.size())),
             "failed to encrypt vault entry");
-        ciphertextLength += length;
-        require_openssl_success(EVP_EncryptFinal_ex(ctx, blob.ciphertext.data() + ciphertextLength, &length), "failed to finalize encryption");
-        ciphertextLength += length;
+        ciphertext_length += length;
+        require_openssl_success(EVP_EncryptFinal_ex(ctx, blob.ciphertext.data() + ciphertext_length, &length), "failed to finalize encryption");
+        ciphertext_length += length;
         require_openssl_success(EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, static_cast<int>(blob.tag.size()), blob.tag.data()), "failed to fetch GCM tag");
     } catch (...) {
         EVP_CIPHER_CTX_free(ctx);
         throw;
     }
 
-    blob.ciphertext.resize(ciphertextLength);
+    blob.ciphertext.resize(ciphertext_length);
     EVP_CIPHER_CTX_free(ctx);
     return blob;
 }
@@ -185,7 +185,7 @@ Bytes decrypt_aes_256_gcm(const Bytes& key, const EncryptedBlob& blob, const Byt
 
     Bytes plaintext(blob.ciphertext.size());
     int length = 0;
-    int plaintextLength = 0;
+    int plaintext_length = 0;
 
     try {
         require_openssl_success(EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr), "failed to initialize AES-GCM");
@@ -209,19 +209,19 @@ Bytes decrypt_aes_256_gcm(const Bytes& key, const EncryptedBlob& blob, const Byt
                 blob.ciphertext.empty() ? nullptr : blob.ciphertext.data(),
                 static_cast<int>(blob.ciphertext.size())),
             "failed to decrypt vault entry");
-        plaintextLength += length;
+        plaintext_length += length;
         require_openssl_success(EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, static_cast<int>(blob.tag.size()), const_cast<unsigned char*>(blob.tag.data())), "failed to set GCM tag");
 
-        if (EVP_DecryptFinal_ex(ctx, plaintext.data() + plaintextLength, &length) != 1) {
+        if (EVP_DecryptFinal_ex(ctx, plaintext.data() + plaintext_length, &length) != 1) {
             throw std::runtime_error("vault entry could not be authenticated");
         }
-        plaintextLength += length;
+        plaintext_length += length;
     } catch (...) {
         EVP_CIPHER_CTX_free(ctx);
         throw;
     }
 
-    plaintext.resize(plaintextLength);
+    plaintext.resize(plaintext_length);
     EVP_CIPHER_CTX_free(ctx);
     return plaintext;
 }

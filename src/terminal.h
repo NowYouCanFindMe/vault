@@ -1,3 +1,9 @@
+/**
+ * @file terminal.h
+ * @brief Terminal input helper function declarations
+ * @copyright Copyright (c) 2026 Robert Mwaniki
+ */
+
 #pragma once
 
 #include <string>

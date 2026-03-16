@@ -1,3 +1,9 @@
+/**
+ * @file crypto.h
+ * @brief Cryptographic types and helper function declarations
+ * @copyright Copyright (c) 2026 Robert Mwaniki
+ */
+
 #pragma once
 
 #include <cstddef>

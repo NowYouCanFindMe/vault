@@ -1,3 +1,9 @@
+/**
+ * @file secret_guard.h
+ * @brief RAII helper for wiping secret values on scope exit
+ * @copyright Copyright (c) 2026 Robert Mwaniki
+ */
+
 #pragma once
 
 template <typename T, void (*WipeFn)(T&)>
